@@ -90,6 +90,16 @@ export default function ComparisonPanel({ documents, onShow }: Props) {
               {count("changed")} changed, {count("added")} added, {count("removed")} removed,{" "}
               {current.data.unchanged} unchanged.
             </p>
+            {current.data.summary && (
+              <section aria-label="Summary" className="mb-3 rounded-lg border border-line bg-subtle/60 p-3">
+                <h2 className="mb-1 font-semibold">What changed</h2>
+                <ul className="list-inside list-disc space-y-1">
+                  {current.data.summary.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              </section>
+            )}
             {current.data.warnings.map((w) => (
               <p key={w} className="text-warn">{w}</p>
             ))}

@@ -8,7 +8,7 @@ from ..schemas import ClauseSide, CompareIn, CompareOut
 from ..security import session_owner
 from ..services.citations import occurrence_for_blocks
 from ..services.clauses import split_clauses
-from ..services.comparison import compare
+from ..services.comparison import compare, summarize
 from .documents import owned_document, ready_blocks
 
 router = APIRouter(prefix="/api", tags=["comparison"])
@@ -46,6 +46,7 @@ def compare_documents(
     by_old, by_new = ({b.ordinal: b for b in blocks} for blocks in (old_blocks, new_blocks))
     return CompareOut(
         unchanged=unchanged,
+        summary=summarize(changes),
         warnings=[
             f"{d.filename}: {len(d.unreadable_pages)} image-only page(s) were not compared."
             for d in documents

@@ -93,10 +93,21 @@ export default function Workspace() {
     };
   }, [selectedId, readyKind]);
 
-  function select(id: string) {
+  function view(id: string) {
     setSelectedId(id);
     setTarget(null);
     setError(null);
+  }
+
+  // Opening a document brings back its own chat.
+  function select(id: string) {
+    view(id);
+    const current = conversations.find((c) => c.id === conversationId);
+    // Keep a chat that covers this document, and a new multi-document selection.
+    if (current?.document_ids.includes(id) || (!current && ticked.length)) return;
+    const latest = conversations.find((c) => c.document_ids.includes(id));
+    setConversationId(latest?.id ?? null);
+    setTicked(latest?.document_ids ?? []);
   }
 
   function showQuote(documentId: string, occurrence: Occurrence) {
@@ -109,7 +120,7 @@ export default function Workspace() {
     const found = conversations.find((c) => c.id === id);
     if (found) {
       setTicked(found.document_ids);
-      select(found.document_ids[0]);
+      if (!selectedId || !found.document_ids.includes(selectedId)) view(found.document_ids[0]);
     }
   }
 
@@ -231,7 +242,9 @@ export default function Workspace() {
             documents={documents}
             scope={scope}
             conversationId={conversationId}
-            conversations={conversations}
+            conversations={conversations.filter(
+              (c) => !selectedId || c.id === conversationId || c.document_ids.includes(selectedId),
+            )}
             onConversation={openConversation}
             onCreated={(c) => {
               setConversations((list) => [c, ...list]);

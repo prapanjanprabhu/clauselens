@@ -14,10 +14,26 @@ _STOP = set(
 )
 
 
+# Longest first. Only used to rank passages, so a rough stem is good enough.
+_SUFFIXES = (
+    "ification", "abilities", "ilities", "ability", "ations", "ation", "ality", "ments", "ment", "ities",
+    "ility", "ated", "ates", "able", "ings", "ions", "ity", "ify", "ate", "ing", "ion", "ed",
+    "es", "al", "le", "s", "e",
+)
+
+
+def _stem(word: str) -> str:
+    """So that "terminate" finds "termination" and "pay" finds "payments"."""
+    for suffix in _SUFFIXES:
+        if word.endswith(suffix) and len(word) - len(suffix) >= 3:
+            if suffix == "s" and word.endswith("ss"):
+                continue
+            return word[: -len(suffix)]
+    return word
+
+
 def tokens(text: str) -> list[str]:
-    words = (w for w in _WORD.findall(text.lower()) if w not in _STOP)
-    # crude plural folding, so "payments" finds "payment"
-    return [w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w for w in words]
+    return [_stem(w) for w in _WORD.findall(text.lower()) if w not in _STOP]
 
 
 def rank(query: str, chunks: list[Chunk]) -> list[Chunk]:

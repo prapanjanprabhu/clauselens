@@ -82,4 +82,4 @@ export type Change = {
   new: ClauseSide | null;
 };
 
-export type Comparison = { unchanged: number; warnings: string[]; changes: Change[] };
+export type Comparison = { unchanged: number; summary?: string[]; warnings: string[]; changes: Change[] };

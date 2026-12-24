@@ -27,6 +27,7 @@ export default function ChatPanel(props: Props) {
   const { conversationId, scope } = props;
   const [loaded, setLoaded] = useState<{ id: string; messages: Message[] } | null>(null);
   const [live, setLive] = useState<Message | null>(null);
+  const [liveId, setLiveId] = useState<string | null>(null); // the chat being answered
   const [question, setQuestion] = useState("");
   const [research, setResearch] = useState(false);
   const [status, setStatus] = useState("");
@@ -36,7 +37,9 @@ export default function ChatPanel(props: Props) {
   const stopRequested = useRef(false); // Stop may be pressed before the answer has an id
 
   const messages = loaded && loaded.id === conversationId ? loaded.messages : [];
-  const shown = live ? [...messages, live] : messages;
+  // Another chat may be open while an answer is still being written.
+  const answering = sending && liveId === conversationId;
+  const shown = live && answering ? [...messages, live] : messages;
   const streaming = sending || messages.some((m) => m.status === "streaming");
   const names = scope.map((id) => props.documents.find((d) => d.id === id)?.filename).filter(Boolean);
 
@@ -45,12 +48,12 @@ export default function ChatPanel(props: Props) {
   }, []);
 
   useEffect(() => {
-    if (!conversationId || sending) return;
+    if (!conversationId || answering) return;
     api.messages(conversationId).then(
       (next) => setLoaded({ id: conversationId, messages: next }),
       (e: Error) => setError(e.message),
     );
-  }, [conversationId, sending]);
+  }, [conversationId, answering, sending]);
 
   // After a page reload an answer may still be running on the server: follow it.
   const following = !sending && messages.some((m) => m.status === "streaming");
@@ -68,6 +71,7 @@ export default function ChatPanel(props: Props) {
     const content = question.trim();
     if (!content || !scope.length || streaming) return;
     setSending(true);
+    setLiveId(conversationId);
     stopRequested.current = false;
     setError(null);
     setStatus("Sending");
@@ -76,6 +80,7 @@ export default function ChatPanel(props: Props) {
       if (!id) {
         const created = await api.createConversation(scope, content);
         id = created.id;
+        setLiveId(id);
         props.onCreated(created);
       }
       const response = await api.ask(id, content, research);
@@ -189,7 +194,7 @@ export default function ChatPanel(props: Props) {
             <Answer key={`${m.id}-${i}`} message={m} onShow={props.onShow} />
           ),
         )}
-        {sending && status && <p className="text-xs text-muted">{status}…</p>}
+        {answering && status && <p className="text-xs text-muted">{status}…</p>}
         <div ref={bottom} />
       </div>
 

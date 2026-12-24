@@ -1,12 +1,15 @@
 """Deterministic quote verification. No model output is trusted here.
 
-A quote is verified only if its canonical form is an exact, whole-word substring
-of the document's canonical text. There is deliberately no fuzzy matching.
+A quote is verified only if its characters appear in the document exactly, in
+order, without cutting a word or number. Spacing is ignored, because text
+extraction adds and removes spaces, except where it would change a number.
+There is deliberately no fuzzy matching.
 """
 
+import re
 from dataclasses import dataclass
 
-from .normalization import DocumentIndex, normalize
+from .normalization import OPTIONAL_HYPHEN, DocumentIndex, normalize
 
 MIN_QUOTE_CHARS = 8
 MAX_OCCURRENCES = 50
@@ -49,6 +52,16 @@ def _splits_token(text: str, start: int, end: int) -> bool:
     return joined(start - 1, start) or joined(end - 1, end)
 
 
+# A number together with the spaces and separators inside it.
+_NUMBER = re.compile(r"\d(?:\d|[,. ](?=[ \d]))*")
+
+
+def _pattern(needle: str) -> re.Pattern:
+    """The quote without spaces, allowing a line-end hyphen to be there or not."""
+    chars = [f"[-{OPTIONAL_HYPHEN}]" if c == "-" else re.escape(c) for c in needle if c != " "]
+    return re.compile(f"{OPTIONAL_HYPHEN}?".join(chars))
+
+
 def _to_occurrence(index: DocumentIndex, texts: list[str], start: int, end: int) -> Occurrence:
     spans: dict[int, list[int]] = {}
     for pos in index.positions[start:end]:
@@ -75,12 +88,15 @@ def verify_quote(quote: str, texts: list[str], index: DocumentIndex | None = Non
         return Verification(False, "quote_too_short", [])
     index = index or DocumentIndex(texts)
     found: list[Occurrence] = []
-    start = index.text.find(needle)
-    while start != -1 and len(found) < MAX_OCCURRENCES:
-        end = start + len(needle)
-        if not _splits_token(index.text, start, end):
+    pattern, numbers = _pattern(needle), _NUMBER.findall(needle)
+    match = pattern.search(index.compact)
+    while match and len(found) < MAX_OCCURRENCES:
+        start = index.compact_offsets[match.start()]
+        end = index.compact_offsets[match.end() - 1] + 1
+        # "1 100" and "1100" are different numbers, whatever extraction did
+        if not _splits_token(index.text, start, end) and _NUMBER.findall(index.text[start:end]) == numbers:
             found.append(_to_occurrence(index, texts, start, end))
-        start = index.text.find(needle, start + 1)
+        match = pattern.search(index.compact, match.start() + 1)
     if not found:
         return Verification(False, "not_found", [])
     return Verification(True, None, found)

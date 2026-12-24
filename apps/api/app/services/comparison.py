@@ -158,3 +158,53 @@ def compare(old: list[Clause], new: list[Clause]) -> tuple[list[dict], int]:
     rank = {"high": 0, "medium": 1, "low": 2}
     changes.sort(key=lambda c: rank[c["significance"]])  # stable: document order within a level
     return changes, unchanged
+
+
+SUMMARY_LIMIT = 8
+_REASON = re.compile(r"^(.*?) changed: (.*?) \u2192 (.*?)( \([^()]*\))?$")
+
+
+def _name(clause: Clause) -> str:
+    if clause.title:
+        return f"{clause.title} (clause {clause.number})" if clause.number else clause.title
+    if clause.number:
+        return f"Clause {clause.number}"
+    words = clause.text.split()
+    return f"\u201c{' '.join(words[:8])}{'\u2026' if len(words) > 8 else ''}\u201d"
+
+
+def _sentence(reason: str) -> str:
+    match = _REASON.match(reason)
+    if not match:
+        return reason
+    label, before, after, extra = match.groups()
+    if before == "none":
+        return f"{label.lower()} added: {after}"
+    if after == "none":
+        return f"{label.lower()} removed: {before}"
+    return f"{label.lower()} changed from {before} to {after}{extra or ''}"
+
+
+def summarize(changes: list[dict]) -> list[str]:
+    """Plain sentences about what changed, built only from the detected differences."""
+    if not changes:
+        return ["No differences were found between the two contracts."]
+    substantive, wording = [], 0
+    for change in changes:
+        clause = change["new"] or change["old"]
+        if change["type"] != "changed":
+            verb = "was added" if change["type"] == "added" else "was removed"
+            substantive.append(f"{_name(clause)} {verb}.")
+        elif any(_REASON.match(r) for r in change["reasons"]):
+            substantive.append(f"{_name(clause)}: {'; '.join(map(_sentence, change['reasons']))}.")
+        else:
+            wording += 1
+    lines = substantive[:SUMMARY_LIMIT]
+    if len(substantive) > SUMMARY_LIMIT:
+        lines.append(f"{len(substantive) - SUMMARY_LIMIT} more clauses changed in substance; see the list below.")
+    if wording:
+        clauses = "clause was" if wording == 1 else "clauses were"
+        lines.append(
+            f"{wording} {clauses} reworded with no detected change to amounts, periods, dates or obligations."
+        )
+    return lines

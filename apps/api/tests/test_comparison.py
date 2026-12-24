@@ -40,6 +40,11 @@ def test_numbers_rank_above_rewording_and_clauses_are_added_and_removed(client):
     assert found["Reports"]["significance"] == "low"
     assert found["Parking"]["type"] == "removed"
     assert found["Data Protection"]["type"] == "added"
+    summary = " ".join(result["summary"])
+    assert "Liability (clause 1): amount changed from AED 100,000 to AED 1,000,000 (10\u00d7 higher)." in summary
+    assert "Data Protection (clause 4) was added." in summary
+    assert "Parking (clause 4) was removed." in summary
+    assert "1 clause was reworded" in summary
     levels = [c["significance"] for c in result["changes"]]
     assert levels == sorted(levels, key=["high", "medium", "low"].index)
 
@@ -47,7 +52,12 @@ def test_numbers_rank_above_rewording_and_clauses_are_added_and_removed(client):
 def test_renumbering_alone_is_not_a_change(client):
     old = ready(client, "old.pdf", pdf([["1. Term. This agreement lasts two years."]]))["id"]
     new = ready(client, "new.pdf", pdf([["2. Term. This agreement lasts two years."]]))["id"]
-    assert run(client, old, new).json() == {"unchanged": 1, "changes": [], "warnings": []}
+    assert run(client, old, new).json() == {
+        "unchanged": 1,
+        "changes": [],
+        "warnings": [],
+        "summary": ["No differences were found between the two contracts."],
+    }
 
 
 def test_identical_word_files_and_access_control(client):

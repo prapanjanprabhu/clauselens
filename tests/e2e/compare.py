@@ -45,6 +45,7 @@ def main() -> None:
         page.get_by_role("button", name="Compare contracts").click()
         changes = page.locator("[data-change]")
         expect(changes).to_have_count(5)
+        expect(page.get_by_role("region", name="Summary")).to_contain_text("amount changed from AED 100,000")
         expect(changes.first).to_contain_text("AED 100,000 → AED 1,000,000")
         changes.first.get_by_role("button", name="Show in document").nth(1).click()
         expect(page.locator("[data-highlight]")).to_have_count(2)

@@ -20,6 +20,9 @@ _PUNCT = str.maketrans(
 _INVISIBLE = {"\u00ad", "\u200b", "\u200c", "\u200d", "\u2060", "\ufeff"}
 
 
+OPTIONAL_HYPHEN = "\x00"
+
+
 @dataclass(frozen=True)
 class SourcePos:
     block: int  # index into the block list the text was built from
@@ -71,6 +74,8 @@ class DocumentIndex:
         skip = skip or set()
         parts: list[str] = []
         self.positions: list[SourcePos | None] = []
+        wrapped: list[int] = []  # hyphens that end a line
+        length = 0
         previous = ""
         for block, text in enumerate(texts):
             if block in skip:
@@ -83,7 +88,29 @@ class DocumentIndex:
             if parts and not hyphenated:
                 parts.append(" ")
                 self.positions.append(None)  # separator has no source character
+                length += 1
+            elif hyphenated:
+                wrapped.append(length - 1)
+            length += len(canonical)
             parts.append(canonical)
             self.positions.extend(SourcePos(block, o) for o in offsets)
             previous = canonical
         self.text = "".join(parts)
+        self.compact, self.compact_offsets = self._without_spaces(set(wrapped))
+
+    def _without_spaces(self, wrapped: set[int]) -> tuple[str, list[int]]:
+        """The text with no spaces, for matching across extraction spacing errors.
+
+        A hyphen that splits a word over a line break becomes OPTIONAL_HYPHEN.
+        """
+        text, out, offsets = self.text, [], []
+        for i, ch in enumerate(text):
+            if ch == " ":
+                continue
+            if ch == "-" and i > 0 and text[i - 1].isalpha():
+                after = i + 1 if i in wrapped else i + 2 if text[i + 1 : i + 2] == " " else None
+                if after is not None and text[after : after + 1].isalpha():
+                    ch = OPTIONAL_HYPHEN
+            out.append(ch)
+            offsets.append(i)
+        return "".join(out), offsets

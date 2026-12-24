@@ -66,7 +66,17 @@ def main() -> None:
         expect(page.get_by_text("Stopped. This answer is incomplete.")).to_be_visible(timeout=30_000)
         expect(page.locator("[data-citation]").first).to_be_visible()
 
-        for name in ("agreement-2025.pdf", "agreement-2026.pdf"):
+        # History belongs to documents: a new one has none, and opening an old one restores it.
+        (work / "unrelated.pdf").write_bytes(pdf([["1. Parking", "Two parking spaces are provided."]]))
+        history = page.get_by_label("Chat history")
+        page.locator("input[type=file]").set_input_files(work / "unrelated.pdf")
+        expect(history.locator("option")).to_have_count(1, timeout=30_000)
+        expect(page.locator("[data-citation]")).to_have_count(0)
+        page.get_by_role("button", name="agreement-2025.pdf", exact=False).first.click()
+        expect(history.locator("option")).to_have_count(2)
+        expect(page.locator("[data-citation]").first).to_be_visible()
+
+        for name in ("unrelated.pdf", "agreement-2025.pdf", "agreement-2026.pdf"):
             page.get_by_role("button", name=f"Delete {name}").click()
         expect(page.get_by_text("No documents yet.")).to_be_visible()
         browser.close()

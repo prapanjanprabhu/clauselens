@@ -45,7 +45,28 @@ def test_a_match_cannot_start_or_end_inside_a_number_or_word():
 
 def test_line_end_hyphen_joins_without_dropping_it():
     assert verify_quote("party may termi-nate on thirty", TEXTS).verified
-    assert not verify_quote("party may termi- nate on thirty", TEXTS).verified
+    assert verify_quote("party may terminate on thirty", TEXTS).verified
+
+
+def test_spacing_added_or_removed_by_extraction_is_ignored():
+    texts = ["The total liabil ity of the Supplier shall not exceed AED100,000."]
+    for quote in ["total liability of the Supplier", "shall not exceed AED 100,000", "Thetotal liability"]:
+        assert verify_quote(quote, texts).verified, quote
+    [occurrence] = verify_quote("shall not exceed AED 100,000", texts).occurrences
+    assert occurrence.text == "shall not exceed AED100,000"
+
+
+def test_hyphen_at_a_line_end_is_optional_but_other_hyphens_are_not():
+    texts = ["a non-exclusive licence which either may termi-", "nate at any time"]
+    assert verify_quote("non-exclusive licence which either may terminate", texts).verified
+    assert not verify_quote("a nonexclusive licence", texts).verified
+
+
+def test_spacing_never_changes_a_number():
+    assert not verify_quote("pay AED 1100 per day", ["pay AED 1 100 per day"]).verified
+    assert not verify_quote("within 30 days", ["within 3 0 days"]).verified
+    assert not verify_quote("Sections 1,100 apply", ["Sections 1, 100 apply"]).verified
+    assert not verify_quote("pay AED 100 per day", ["pay AED 1,100 per day"]).verified
 
 
 def test_very_short_quotes_are_not_evidence():

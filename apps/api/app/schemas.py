@@ -116,5 +116,6 @@ class ChangeOut(BaseModel):
 
 class CompareOut(BaseModel):
     unchanged: int
+    summary: list[str]
     warnings: list[str]
     changes: list[ChangeOut]

@@ -14,10 +14,11 @@ deterministic code. Contract assistance, not legal advice.
 - PDF and DOCX viewers
 - Exact-quote verification with highlighting, across lines and pages, stepping through repeats
 
-- Streaming chat over one to five documents, with Stop, saved history and coverage notes
+- Streaming chat over one to five documents, with Stop, coverage notes and saved history per document
 - Citations that are verified by the server and jump to the highlighted text
 
-- Clause-by-clause comparison: added, removed and changed clauses, ranked by significance
+- Clause-by-clause comparison: a plain-language summary, then added, removed and changed
+  clauses ranked by significance
 
 - Research mode: a bounded agent loop in which the model chooses tools, with a visible trace
 
@@ -74,8 +75,10 @@ apps\api\.venv\Scripts\python tests\e2e\research.py  # calls the real model
 1. Text is extracted per PDF line (with character positions) or DOCX paragraph and table cell.
 2. A canonical copy of the whole document is built: Unicode NFKC, straight quotes and
    hyphens, collapsed whitespace. Each canonical character remembers its source position.
-3. A quote is accepted only as an exact, case-sensitive substring that does not start or
-   end inside a word or number. There is no fuzzy matching.
+3. A quote is accepted only if the same characters appear in the same order, case included,
+   without starting or ending inside a word or number. Spaces and line breaks are ignored,
+   because text extraction adds and removes them, except inside numbers ("1 100" is not
+   "1100"). A hyphen that splits a word at a line end is optional. There is no fuzzy matching.
 4. The response returns the document's own characters, page numbers and rectangles.
 
 ## How chat works
@@ -123,8 +126,8 @@ It is rule-based and repeatable; no model is involved.
 
 - No OCR: image-only pages are reported as unreadable.
 - Multi-column layouts may be read in the wrong order.
-- A word hyphenated at a line end keeps its hyphen ("termi-nation"), so the unhyphenated
-  spelling is not matched.
+- Ignoring spaces means a quote that differs only in word breaks ("now here" for "nowhere")
+  is accepted. The text shown is always the document's own.
 - Running headers, footers and page numbers are detected by position and repetition, and
   are left out of the search text.
 - DOCX headers, footers, footnotes, comments and text boxes are not extracted.
