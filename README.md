@@ -5,22 +5,52 @@ deterministic code. Contract assistance, not legal advice.
 
 **Live demo:** https://clauselens-kappa.vercel.app (the API sleeps when idle, so the first load can take about a minute).
 
-> Work in progress. See [BUILD_CHECKLIST.md](BUILD_CHECKLIST.md) for what works today.
+## What it does
 
-## Working now
+Upload contracts (PDF or Word), ask questions about one or several, and compare two versions.
+Each quote in an answer is checked against the file before it is shown, and clicking it opens
+the page and highlights the words.
 
-- Upload PDF and DOCX, with progress, clear failures (scanned, encrypted, corrupt) and delete
-- Private workspace per browser, without sign-up
-- PDF and DOCX viewers
-- Exact-quote verification with highlighting, across lines and pages, stepping through repeats
+## Screenshots
 
-- Streaming chat over one to five documents, with Stop, coverage notes and saved history per document
-- Citations that are verified by the server and jump to the highlighted text
+**Upload and library**, including the message for a scanned PDF (all contracts shown are synthetic)
 
-- Clause-by-clause comparison: a plain-language summary, then added, removed and changed
-  clauses ranked by significance
+![Uploaded contracts and a scanned PDF reported as unreadable](docs/screenshots/upload.png)
 
-- Research mode: a bounded agent loop in which the model chooses tools, with a visible trace
+**Chat over two documents with verified quotes**
+
+![An answer citing verified quotes from two agreements](docs/screenshots/chat-two-documents.png)
+
+**Citation highlighting across a page break**
+
+![A verified quote highlighted across two pages](docs/screenshots/highlight-across-pages.png)
+
+**Document comparison**
+
+![Comparison of two synthetic contracts](docs/screenshots/comparison.png)
+
+## What is finished
+
+- Upload PDF and DOCX with progress, clear failures (wrong type, scanned, encrypted, corrupt),
+  a library to open and delete, and recovery of unfinished processing after a restart
+- Streaming chat over one to five documents, with Stop, coverage notes and history per document
+- Server-side quote verification, and click-through highlighting across lines and pages
+- Multi-document answers, each quote checked against its own document
+- Comparison: plain-language summary, then added, removed and changed clauses by significance
+- Part C, agentic research: a capped multi-round tool loop with a visible trace
+
+There is no login. Each browser gets its own private workspace, so documents uploaded in one
+browser do not appear in another.
+
+## What is not finished
+
+- No OCR, so scanned pages are not read
+- None of the optional extras (anonymise, semantic search, export, clause extraction, Arabic, voice)
+- A chat on a 150-page contract has not been tested end to end with the real model on the live site
+- The narrow-screen layout has not been checked on a phone
+- "Do not claim a clause is absent when only part was read" is a prompt rule, not a code check
+
+See the [design note](docs/NOTE.md) for how verification works and where it can fail.
 
 ## Run locally
 
@@ -68,8 +98,6 @@ apps\api\.venv\Scripts\python tests\e2e\compare.py
 apps\api\.venv\Scripts\python tests\e2e\research.py  # calls the real model
 ```
 
-![A verified quote highlighted across two pages](docs/screenshots/highlight-across-pages.png)
-
 ## How quote verification works
 
 1. Text is extracted per PDF line (with character positions) or DOCX paragraph and table cell.
@@ -107,8 +135,6 @@ title and number, so renumbering alone is not a change. A pair is ranked **high*
 amount, percentage, time period, date, obligation word (shall, may, not), limiting word or
 party reference differs. Other rewording is medium in sensitive clauses and low elsewhere.
 It is rule-based and repeatable; no model is involved.
-
-![Comparison of two synthetic contracts](docs/screenshots/comparison.png)
 
 ## Limits and security
 
