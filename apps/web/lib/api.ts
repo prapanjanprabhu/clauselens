@@ -1,4 +1,4 @@
-import type { Block, Conversation, DocumentInfo, Message, Verification } from "./types";
+import type { Block, Comparison, Conversation, DocumentInfo, Message, Verification } from "./types";
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -49,6 +49,8 @@ export const api = {
         body: JSON.stringify({ quote }),
       })
     ).json(),
+  compare: async (old_id: string, new_id: string): Promise<Comparison> =>
+    (await request("/api/compare", json({ old_id, new_id }))).json(),
   conversations: async (): Promise<Conversation[]> => (await request("/api/conversations")).json(),
   createConversation: async (document_ids: string[], title: string): Promise<Conversation> =>
     (await request("/api/conversations", json({ document_ids, title }))).json(),

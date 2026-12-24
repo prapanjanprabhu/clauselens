@@ -15,7 +15,9 @@ deterministic code. Contract assistance, not legal advice.
 - Streaming chat over one to five documents, with Stop, saved history and coverage notes
 - Citations that are verified by the server and jump to the highlighted text
 
-Not built yet: clause-by-clause contract comparison and agent tools.
+- Clause-by-clause comparison: added, removed and changed clauses, ranked by significance
+
+Not built yet: agent tools.
 
 ## Run locally
 
@@ -59,6 +61,7 @@ Browser test (both servers running, uses the installed Microsoft Edge):
 apps\api\.venv\Scripts\pip install playwright
 apps\api\.venv\Scripts\python tests\e2e\smoke.py
 apps\api\.venv\Scripts\python tests\e2e\chat.py    # calls the real model
+apps\api\.venv\Scripts\python tests\e2e\compare.py
 ```
 
 ![A verified quote highlighted across two pages](docs/screenshots/highlight-across-pages.png)
@@ -82,10 +85,22 @@ apps\api\.venv\Scripts\python tests\e2e\chat.py    # calls the real model
 3. The answer runs as a server task. A reload does not lose it, and Stop cancels the model
    request and keeps the partial text.
 
+## How comparison works
+
+Clauses are split on numbering and headings, then paired one-to-one by wording similarity,
+title and number, so renumbering alone is not a change. A pair is ranked **high** when an
+amount, percentage, time period, date, obligation word (shall, may, not), limiting word or
+party reference differs. Other rewording is medium in sensitive clauses and low elsewhere.
+It is rule-based and repeatable; no model is involved.
+
+![Comparison of two synthetic contracts](docs/screenshots/comparison.png)
+
 ## Known limits
 
 - Verification proves a quote is in the document, not that the sentence beside it follows from it.
 - Keyword search can miss a clause that uses different words from the question.
+- Comparison rules read English. A change of meaning with none of the signals above is ranked
+  by wording similarity only. A clause that was split or merged shows as added and removed.
 
 - No OCR: image-only pages are reported as unreadable.
 - Multi-column layouts may be read in the wrong order.

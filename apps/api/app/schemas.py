@@ -86,3 +86,34 @@ class MessageOut(BaseModel):
     segments: list[dict]
     coverage: list[dict]
     error: str | None
+
+
+class CompareIn(BaseModel):
+    old_id: str
+    new_id: str
+
+
+class DiffPart(BaseModel):
+    text: str
+    changed: bool
+
+
+class ClauseSide(BaseModel):
+    number: str
+    title: str
+    parts: list[DiffPart]
+    location: OccurrenceOut
+
+
+class ChangeOut(BaseModel):
+    type: str  # added | removed | changed
+    significance: str  # high | medium | low
+    reasons: list[str]
+    old: ClauseSide | None
+    new: ClauseSide | None
+
+
+class CompareOut(BaseModel):
+    unchanged: int
+    warnings: list[str]
+    changes: list[ChangeOut]

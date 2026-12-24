@@ -62,3 +62,20 @@ export type Message = {
 };
 
 export type Conversation = { id: string; title: string; document_ids: string[]; created_at: string };
+
+export type ClauseSide = {
+  number: string;
+  title: string;
+  parts: { text: string; changed: boolean }[];
+  location: Occurrence;
+};
+
+export type Change = {
+  type: "added" | "removed" | "changed";
+  significance: "high" | "medium" | "low";
+  reasons: string[];
+  old: ClauseSide | null;
+  new: ClauseSide | null;
+};
+
+export type Comparison = { unchanged: number; warnings: string[]; changes: Change[] };

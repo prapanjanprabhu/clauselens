@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from .config import get_settings
 from .database import get_db
-from .routes import chat, documents
+from .routes import chat, comparison, documents
 from .services import generation, processing
 
 
@@ -28,6 +28,7 @@ def create_app() -> FastAPI:
     )
     app.include_router(documents.router)
     app.include_router(chat.router)
+    app.include_router(comparison.router)
 
     @app.get("/health")
     def health(db: Session = Depends(get_db)):

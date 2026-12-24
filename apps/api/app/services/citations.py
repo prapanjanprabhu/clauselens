@@ -33,6 +33,17 @@ def _occurrence(blocks: list[Block], occurrence: Occurrence) -> OccurrenceOut:
     return OccurrenceOut(text=occurrence.text, pages=pages, spans=spans, rects=rects)
 
 
+def occurrence_for_blocks(blocks: list[Block]) -> OccurrenceOut:
+    """Whole blocks as a highlightable location (used by comparison)."""
+    rects = [r for b in blocks if (r := _rect(b, 0, len(b.text)))]
+    return OccurrenceOut(
+        text="\n".join(b.text for b in blocks),
+        pages=sorted({b.page_number for b in blocks if b.page_number is not None}),
+        spans=[SpanOut(block=b.ordinal, start=0, end=len(b.text)) for b in blocks],
+        rects=rects,
+    )
+
+
 def verify_in_blocks(quote: str, blocks: list[Block]) -> VerificationOut:
     """`blocks` must be all blocks of exactly one document, in order."""
     texts = [b.text for b in blocks]

@@ -14,7 +14,7 @@ Status: ✅ done and tested · 🟡 built, not fully verified · ⬜ not started
 | 8 | Chunking and retrieval | Whole corpus indexed; coverage reported; absence never assumed | `services/chunker.py`, `retrieval.py` | `test_chat.py` | ✅ |
 | 9 | Streaming chat with a real LLM | Verified citations only; stop keeps partial text after reload | `services/llm.py`, `generation.py` | `test_chat.py`, `tests/e2e/chat.py` | ✅ |
 | 10 | Multi-document questions | Per-document retrieval and verification; labelled citations | `services/answering.py` | `test_chat.py`, `tests/e2e/chat.py` | ✅ |
-| 11 | Contract comparison | Clause alignment; substantive changes ranked above wording | `services/comparison.py` | | ⬜ |
+| 11 | Contract comparison | Clause alignment; substantive changes ranked above wording | `services/clauses.py`, `comparison.py` | `test_comparison.py`, `tests/e2e/compare.py` | ✅ |
 | 12 | Agentic research (Part C, option 2) | Validated tool calls, several rounds, hard cap, visible trace | `services/agent.py` | | ⬜ |
 | 13 | UI polish and security | Responsive, keyboard use, rate limits, data notice | | | ⬜ |
 | 14 | Deploy | Live URL verified in a clean browser | Vercel, Render, Neon | | ⬜ |

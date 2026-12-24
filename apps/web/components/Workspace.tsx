@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api";
 import type { Block, Conversation, DocumentInfo, Occurrence } from "@/lib/types";
 import ChatPanel from "./ChatPanel";
+import ComparisonPanel from "./ComparisonPanel";
 import DocumentLibrary from "./DocumentLibrary";
 import DocxViewer from "./DocxViewer";
 import QuoteFinder from "./QuoteFinder";
@@ -25,6 +26,7 @@ export default function Workspace() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [ticked, setTicked] = useState<string[]>([]);
+  const [mode, setMode] = useState<"chat" | "compare">("chat");
 
   const selected = documents.find((d) => d.id === selectedId) ?? null;
   const busy = documents.some((d) => d.status === "queued" || d.status === "extracting");
@@ -161,6 +163,19 @@ export default function Workspace() {
       <header className="flex items-baseline gap-3 border-b border-line bg-panel px-4 py-2">
         <h1 className="text-lg font-semibold">ClauseLens</h1>
         <p className="text-xs text-muted">Contract assistance, not legal advice.</p>
+        <nav className="ml-auto flex gap-1 text-sm" aria-label="Mode">
+          {(["chat", "compare"] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              aria-pressed={mode === m}
+              onClick={() => setMode(m)}
+              className={`rounded px-3 py-1 ${mode === m ? "bg-accent text-white" : "border border-line"}`}
+            >
+              {m === "chat" ? "Chat" : "Compare"}
+            </button>
+          ))}
+        </nav>
       </header>
       {error && (
         <div role="alert" className="flex items-start gap-2 border-b border-line bg-danger/10 px-4 py-2 text-sm">
@@ -170,7 +185,11 @@ export default function Workspace() {
           </button>
         </div>
       )}
-      <main className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[auto_32rem_36rem] overflow-y-auto lg:grid-cols-[16rem_minmax(20rem,1fr)_minmax(0,1.15fr)] lg:grid-rows-1 lg:overflow-hidden">
+      <main className={`grid min-h-0 flex-1 grid-cols-1 grid-rows-[auto_32rem_36rem] overflow-y-auto lg:grid-rows-1 lg:overflow-hidden ${
+          mode === "chat"
+            ? "lg:grid-cols-[16rem_minmax(20rem,1fr)_minmax(0,1.15fr)]"
+            : "lg:grid-cols-[16rem_minmax(0,1.7fr)_minmax(0,1fr)]"
+        }`}>
         <aside className="max-h-72 min-h-0 border-b border-line bg-panel lg:max-h-none lg:border-r lg:border-b-0">
           <DocumentLibrary
             documents={documents}
@@ -184,7 +203,12 @@ export default function Workspace() {
             onDelete={remove}
           />
         </aside>
-        <section className="min-h-0 min-w-0 border-b border-line bg-panel lg:border-r lg:border-b-0" aria-label="Chat">
+        <section className="min-h-0 min-w-0 border-b border-line bg-panel lg:border-r lg:border-b-0" aria-label={mode === "chat" ? "Chat" : "Comparison"}>
+          {/* kept mounted so switching tabs does not lose the comparison or a running answer */}
+          <div className={mode === "compare" ? "h-full" : "hidden"}>
+            <ComparisonPanel documents={documents} onShow={showQuote} />
+          </div>
+          <div className={mode === "chat" ? "h-full" : "hidden"}>
           <ChatPanel
             documents={documents}
             scope={scope}
@@ -198,6 +222,7 @@ export default function Workspace() {
             }}
             onShow={showQuote}
           />
+          </div>
         </section>
         <div className="flex min-h-0 min-w-0 flex-col">
           {selected?.status === "ready" && (

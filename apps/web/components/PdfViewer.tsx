@@ -85,7 +85,7 @@ export default function PdfViewer({ data, highlights }: Props) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex items-center justify-end gap-2 border-b border-line px-3 py-1 text-xs">
-        <span className="mr-auto text-muted">{pages ? `${pages} pages` : ""}</span>
+        <span className="mr-auto text-muted">{pages ? `${pages} ${pages === 1 ? "page" : "pages"}` : ""}</span>
         <button type="button" className="rounded border border-line px-2" onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))} aria-label="Zoom out">
           −
         </button>
