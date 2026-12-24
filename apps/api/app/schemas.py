@@ -1,0 +1,59 @@
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class DocumentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    filename: str
+    kind: str
+    size_bytes: int
+    status: str
+    error: str | None
+    page_count: int | None
+    progress_done: int
+    progress_total: int
+    unreadable_pages: list[int]
+    created_at: datetime
+
+
+class BlockOut(BaseModel):
+    ordinal: int
+    kind: str
+    page_number: int | None
+    text: str
+    heading: int | None = None
+    cell: dict | None = None
+
+
+class QuoteIn(BaseModel):
+    quote: str = Field(min_length=1, max_length=2000)
+
+
+class Rect(BaseModel):
+    page: int
+    x0: float
+    x1: float
+    top: float
+    bottom: float
+
+
+class SpanOut(BaseModel):
+    block: int
+    start: int
+    end: int
+
+
+class OccurrenceOut(BaseModel):
+    text: str
+    pages: list[int]
+    spans: list[SpanOut]
+    rects: list[Rect]
+
+
+class VerificationOut(BaseModel):
+    verified: bool
+    reason: str | None
+    occurrences: list[OccurrenceOut]
