@@ -41,7 +41,11 @@ export type Citation = {
 export type Segment =
   | { type: "text"; text: string }
   | Citation
-  | { type: "rejected"; filename: string | null };
+  | { type: "rejected"; filename: string | null }
+  | ToolStep
+  | { type: "notice"; text: string };
+
+export type ToolStep = { type: "tool"; round: number; action: string; outcome: string; ok: boolean };
 
 export type Coverage = {
   document_id: string;

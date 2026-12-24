@@ -98,7 +98,7 @@ async def ask(conversation_id: str, body: QuestionIn, owner: str = Depends(sessi
         raise HTTPException(409, "An answer is already being written. Stop it or wait for it to finish.")
     _rate_limit(owner)
     message_id, document_ids, history = await asyncio.to_thread(_prepare, conversation_id, owner, question)
-    job = generation.start(message_id, owner, document_ids, history, question)
+    job = generation.start(message_id, owner, document_ids, history, question, body.research)
 
     async def events():
         yield _sse("start", {"message_id": message_id})

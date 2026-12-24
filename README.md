@@ -19,7 +19,7 @@ deterministic code. Contract assistance, not legal advice.
 
 - Clause-by-clause comparison: added, removed and changed clauses, ranked by significance
 
-Not built yet: agent tools.
+- Research mode: a bounded agent loop in which the model chooses tools, with a visible trace
 
 ## Run locally
 
@@ -64,6 +64,7 @@ apps\api\.venv\Scripts\pip install playwright
 apps\api\.venv\Scripts\python tests\e2e\smoke.py
 apps\api\.venv\Scripts\python tests\e2e\chat.py    # calls the real model
 apps\api\.venv\Scripts\python tests\e2e\compare.py
+apps\api\.venv\Scripts\python tests\e2e\research.py  # calls the real model
 ```
 
 ![A verified quote highlighted across two pages](docs/screenshots/highlight-across-pages.png)
@@ -86,6 +87,15 @@ apps\api\.venv\Scripts\python tests\e2e\compare.py
    been checked against that one document. Failed quotes are dropped and reported.
 3. The answer runs as a server task. A reload does not lose it, and Stop cancels the model
    request and keeps the partial text.
+
+## How research mode works (Part C: agentic document research)
+
+The model is given three tools, `search_document`, `get_section` and `list_clauses`, and chooses
+which to call over several rounds. The server validates every name and argument (bad calls get a
+structured error the model can react to), limits access to the chat's documents, and caps rounds
+(`MAX_AGENT_ROUNDS`, default 5), calls per round (4) and total text read. At the cap the model
+must answer without tools. Each execution is streamed to the screen and saved with the answer,
+and final quotes go through the same verifier.
 
 ## How comparison works
 

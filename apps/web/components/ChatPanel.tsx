@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { readEvents } from "@/lib/stream";
 import type { Conversation, Coverage, DocumentInfo, Message, Occurrence, Segment } from "@/lib/types";
+import AgentTrace from "./AgentTrace";
 import CitationCard from "./CitationCard";
 
 type Props = {
@@ -21,6 +22,7 @@ export default function ChatPanel(props: Props) {
   const [loaded, setLoaded] = useState<{ id: string; messages: Message[] } | null>(null);
   const [live, setLive] = useState<Message | null>(null);
   const [question, setQuestion] = useState("");
+  const [research, setResearch] = useState(false);
   const [status, setStatus] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -70,7 +72,7 @@ export default function ChatPanel(props: Props) {
         id = created.id;
         props.onCreated(created);
       }
-      const response = await api.ask(id, content);
+      const response = await api.ask(id, content, research);
       setQuestion("");
       const user: Message = {
         id: "pending-question", role: "user", status: "complete",
@@ -94,7 +96,7 @@ export default function ChatPanel(props: Props) {
             last?.type === "text"
               ? [...answer.segments.slice(0, -1), { type: "text", text: last.text + text }]
               : [...answer.segments, { type: "text", text }];
-        } else if (event === "citation" || event === "rejected") {
+        } else if (["citation", "rejected", "tool", "notice"].includes(event)) {
           answer.segments = [...answer.segments, data as Segment];
         }
         setLive({ ...answer });
@@ -176,8 +178,12 @@ export default function ChatPanel(props: Props) {
           {error}
         </p>
       )}
+      <label className="flex items-center gap-2 border-t border-line px-3 pt-2 text-xs">
+        <input type="checkbox" className="accent-accent" checked={research} onChange={(e) => setResearch(e.target.checked)} />
+        Research mode: the AI searches and reads clauses step by step (slower)
+      </label>
       <form
-        className="flex items-end gap-2 border-t border-line p-2"
+        className="flex items-end gap-2 p-2"
         onSubmit={(e) => {
           e.preventDefault();
           void send();
@@ -223,6 +229,10 @@ function Answer({ message, onShow }: { message: Message; onShow: Props["onShow"]
       {message.segments.map((segment, i) => {
         if (segment.type === "text") return <span key={i}>{segment.text}</span>;
         if (segment.type === "citation") return <CitationCard key={i} citation={segment} onShow={onShow} />;
+        if (segment.type === "tool") return <AgentTrace key={i} step={segment} />;
+        if (segment.type === "notice") {
+          return <p key={i} className="my-2 whitespace-normal text-xs text-warn">{segment.text}</p>;
+        }
         return (
           <p key={i} className="my-2 whitespace-normal rounded-lg border border-dashed border-line p-2 text-xs text-warn">
             A quote proposed here was not found in {segment.filename ?? "any selected document"}, so it was removed.

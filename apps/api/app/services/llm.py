@@ -66,9 +66,11 @@ async def stream_chat(messages: list[dict], tools: list[dict] | None = None) -> 
                             if delta.get("content"):
                                 started = True
                                 yield "text", delta["content"]
-                            for position, call in enumerate(delta.get("tool_calls") or []):
-                                _merge_call(calls, call.get("index", position), call)
+                            for call in delta.get("tool_calls") or []:
+                                _merge_call(calls, call)
                     if calls:
+                        for number, call in sorted(calls.items()):
+                            call["id"] = call["id"] or f"call_{number}"
                         yield "tool_calls", [calls[i] for i in sorted(calls)]
                     return
         except (httpx.HTTPError, json.JSONDecodeError) as error:
@@ -78,8 +80,19 @@ async def stream_chat(messages: list[dict], tools: list[dict] | None = None) -> 
             await asyncio.sleep(RETRY_DELAYS[attempt])
 
 
-def _merge_call(calls: dict[int, dict], index: int, delta: dict) -> None:
-    call = calls.setdefault(index, {"id": f"call_{index}", "type": "function", "function": {"name": "", "arguments": ""}})
+def _merge_call(calls: dict[int, dict], delta: dict) -> None:
+    """Assemble streamed tool calls.
+
+    OpenAI splits one call across chunks and identifies it by "index". Gemini
+    sends each parallel call whole, with its own id and no index, so a new id
+    must always start a new call or their arguments get glued together.
+    """
+    index, call_id = delta.get("index"), delta.get("id")
+    if index is None:
+        index = max(calls, default=0)
+    if call_id and calls.get(index, {}).get("id") not in (None, call_id):
+        index = max(calls) + 1
+    call = calls.setdefault(index, {"id": None, "type": "function", "function": {"name": "", "arguments": ""}})
     for key, value in delta.items():
         if key == "function":
             call["function"]["name"] = value.get("name") or call["function"]["name"]

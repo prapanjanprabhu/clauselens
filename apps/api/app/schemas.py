@@ -75,6 +75,7 @@ class ConversationOut(BaseModel):
 
 class QuestionIn(BaseModel):
     content: str = Field(min_length=1, max_length=2000)
+    research: bool = False  # let the model choose tools
 
 
 class MessageOut(BaseModel):

@@ -55,7 +55,8 @@ export const api = {
   createConversation: async (document_ids: string[], title: string): Promise<Conversation> =>
     (await request("/api/conversations", json({ document_ids, title }))).json(),
   messages: async (id: string): Promise<Message[]> => (await request(`/api/conversations/${id}/messages`)).json(),
-  ask: (id: string, content: string) => request(`/api/conversations/${id}/messages/stream`, json({ content })),
+  ask: (id: string, content: string, research: boolean) =>
+    request(`/api/conversations/${id}/messages/stream`, json({ content, research })),
   cancel: async (messageId: string) => {
     await request(`/api/messages/${messageId}/cancel`, { method: "POST" });
   },

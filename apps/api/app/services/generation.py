@@ -12,7 +12,7 @@ from sqlalchemy import update
 
 from ..database import new_session
 from ..models import Message
-from . import answering, llm
+from . import agent, answering, llm
 from .answer_parser import AnswerParser
 
 log = logging.getLogger(__name__)
@@ -73,11 +73,49 @@ async def _handle(generation: Generation, event: tuple, scope) -> None:
         generation.emit(segment["type"], segment)
 
 
-async def _answer(generation: Generation, document_ids: list[str], history: list[dict], question: str) -> None:
+async def _research(generation: Generation, scope, history: list[dict], question: str) -> None:
+    parser = AnswerParser()
+
+    async def on_text(value: str) -> None:
+        for event in parser.feed(value):
+            await _handle(generation, event, scope)
+        if time.monotonic() - generation.saved_at > SAVE_EVERY_SECONDS:
+            await generation.save()
+
+    async def on_round_end() -> None:
+        nonlocal parser
+        for event in parser.finish():
+            await _handle(generation, event, scope)
+        parser = AnswerParser()
+
+    async def on_tool(segment: dict) -> None:
+        generation.segments.append(segment)
+        generation.emit("tool", segment)
+        await generation.save()
+
+    async def on_notice(text: str) -> None:
+        segment = {"type": "notice", "text": text}
+        generation.segments.append(segment)
+        generation.emit("notice", segment)
+
+    generation.emit("status", {"message": "Researching the documents"})
+    generation.coverage = await agent.research(
+        scope, history[-HISTORY_MESSAGES:], question, llm.stream_chat, on_text, on_round_end, on_tool, on_notice
+    )
+    generation.emit("coverage", {"documents": generation.coverage})
+    if not any(s["type"] in ("text", "citation") for s in generation.segments):
+        raise llm.LLMError("The AI service returned an empty answer. Please try again.")
+
+
+async def _answer(generation: Generation, document_ids: list[str], history: list[dict], question: str,
+                  research: bool) -> None:
     generation.emit("status", {"message": "Searching the documents"})
     scope = await asyncio.to_thread(answering.load_scope, generation.owner, document_ids)
     if not scope:
         raise llm.LLMError("None of this conversation's documents are available any more.")
+    if research:
+        await _research(generation, scope, history, question)
+        return
     # Include the previous question so that follow-ups like "and the notice period?" retrieve well.
     previous = next((m["content"] for m in reversed(history) if m["role"] == "user"), "")
     context, coverage = await asyncio.to_thread(answering.build_context, f"{question} {previous}", scope)
@@ -126,10 +164,11 @@ async def _run(generation: Generation, *args) -> None:
         generation.emit("done", {"status": status})
 
 
-def start(message_id: str, owner: str, document_ids: list[str], history: list[dict], question: str) -> Generation:
+def start(message_id: str, owner: str, document_ids: list[str], history: list[dict], question: str,
+          research: bool = False) -> Generation:
     generation = Generation(message_id, owner)
     running[message_id] = generation
-    generation.task = asyncio.create_task(_run(generation, document_ids, history, question))
+    generation.task = asyncio.create_task(_run(generation, document_ids, history, question, research))
     return generation
 
 
