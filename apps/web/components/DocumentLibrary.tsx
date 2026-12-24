@@ -8,6 +8,8 @@ type Props = {
   loading: boolean;
   selectedId: string | null;
   uploading: boolean;
+  scope: string[];
+  onToggleScope: (id: string) => void;
   onSelect: (id: string) => void;
   onUpload: (files: File[]) => void;
   onDelete: (document: DocumentInfo) => void;
@@ -76,6 +78,15 @@ export default function DocumentLibrary(props: Props) {
               d.id === props.selectedId ? "border-accent bg-accent/10" : "border-transparent hover:bg-subtle"
             }`}
           >
+            <input
+              type="checkbox"
+              className="mt-3 ml-2 accent-accent"
+              aria-label={`Include ${d.filename} in chat`}
+              title="Include in chat"
+              checked={props.scope.includes(d.id)}
+              disabled={d.status !== "ready" || (props.scope.length >= 5 && !props.scope.includes(d.id))}
+              onChange={() => props.onToggleScope(d.id)}
+            />
             <button type="button" onClick={() => props.onSelect(d.id)} className="min-w-0 flex-1 p-2 text-left">
               <span className="block truncate text-sm font-medium" title={d.filename}>
                 {d.filename}

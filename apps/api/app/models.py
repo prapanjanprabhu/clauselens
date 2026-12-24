@@ -58,3 +58,31 @@ class Block(Base):
     page_number: Mapped[int | None] = mapped_column(Integer)
     text: Mapped[str] = mapped_column(Text)
     data: Mapped[dict] = mapped_column(Json, default=dict)
+
+
+class Conversation(Base):
+    """A chat about a fixed set of documents."""
+
+    __tablename__ = "conversations"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    owner: Mapped[str] = mapped_column(String(64), index=True)
+    title: Mapped[str] = mapped_column(String(120), default="")
+    document_ids: Mapped[list] = mapped_column(Json)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+
+
+class Message(Base):
+    __tablename__ = "messages"
+    __table_args__ = (UniqueConstraint("conversation_id", "position"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    conversation_id: Mapped[str] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"))
+    position: Mapped[int] = mapped_column(Integer)
+    role: Mapped[str] = mapped_column(String(16))  # user | assistant
+    status: Mapped[str] = mapped_column(String(16))  # streaming|complete|cancelled|error
+    segments: Mapped[list] = mapped_column(Json, default=list)  # text and verified citations
+    coverage: Mapped[list] = mapped_column(Json, default=list)
+    error: Mapped[str | None] = mapped_column(Text)

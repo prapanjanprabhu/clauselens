@@ -12,7 +12,10 @@ deterministic code. Contract assistance, not legal advice.
 - PDF and DOCX viewers
 - Exact-quote verification with highlighting, across lines and pages, stepping through repeats
 
-Not built yet: chat, multi-document questions, contract comparison, agent tools.
+- Streaming chat over one to five documents, with Stop, saved history and coverage notes
+- Citations that are verified by the server and jump to the highlighted text
+
+Not built yet: clause-by-clause contract comparison and agent tools.
 
 ## Run locally
 
@@ -36,7 +39,9 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:3000. Settings are listed in [.env.example](.env.example).
+Open http://localhost:3000. Settings are listed in [.env.example](.env.example). For chat, copy
+it to `.env` and set `LLM_API_KEY` (any OpenAI-compatible provider; the defaults point at Gemini).
+Questions and contract excerpts are sent to that provider.
 
 ## Test
 
@@ -53,6 +58,7 @@ Browser test (both servers running, uses the installed Microsoft Edge):
 ```powershell
 apps\api\.venv\Scripts\pip install playwright
 apps\api\.venv\Scripts\python tests\e2e\smoke.py
+apps\api\.venv\Scripts\python tests\e2e\chat.py    # calls the real model
 ```
 
 ![A verified quote highlighted across two pages](docs/screenshots/highlight-across-pages.png)
@@ -66,7 +72,20 @@ apps\api\.venv\Scripts\python tests\e2e\smoke.py
    end inside a word or number. There is no fuzzy matching.
 4. The response returns the document's own characters, page numbers and rectangles.
 
+## How chat works
+
+1. Each document is split into overlapping passages. If it fits the budget (60,000 characters
+   shared between the selected documents) all of it is sent; otherwise keyword (BM25) search
+   picks passages, and the answer says how many were read.
+2. The model must attach `<cite doc="D1">` quotes. The server holds each one back until it has
+   been checked against that one document. Failed quotes are dropped and reported.
+3. The answer runs as a server task. A reload does not lose it, and Stop cancels the model
+   request and keeps the partial text.
+
 ## Known limits
+
+- Verification proves a quote is in the document, not that the sentence beside it follows from it.
+- Keyword search can miss a clause that uses different words from the question.
 
 - No OCR: image-only pages are reported as unreadable.
 - Multi-column layouts may be read in the wrong order.

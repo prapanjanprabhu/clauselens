@@ -3,7 +3,8 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api";
-import type { Block, DocumentInfo, Occurrence } from "@/lib/types";
+import type { Block, Conversation, DocumentInfo, Occurrence } from "@/lib/types";
+import ChatPanel from "./ChatPanel";
 import DocumentLibrary from "./DocumentLibrary";
 import DocxViewer from "./DocxViewer";
 import QuoteFinder from "./QuoteFinder";
@@ -20,7 +21,10 @@ export default function Workspace() {
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [content, setContent] = useState<Content | null>(null);
-  const [occurrence, setOccurrence] = useState<Occurrence | null>(null);
+  const [target, setTarget] = useState<{ documentId: string; occurrence: Occurrence } | null>(null);
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [ticked, setTicked] = useState<string[]>([]);
 
   const selected = documents.find((d) => d.id === selectedId) ?? null;
   const busy = documents.some((d) => d.status === "queued" || d.status === "extracting");
@@ -40,6 +44,18 @@ export default function Workspace() {
       .list()
       .then(setDocuments, (e: Error) => setError(e.message))
       .finally(() => setLoading(false));
+    api.conversations().then(
+      (list) => {
+        setConversations(list);
+        // Reopen the latest chat so a reload keeps the history in view.
+        if (list[0]) {
+          setConversationId(list[0].id);
+          setTicked(list[0].document_ids);
+          setSelectedId(list[0].document_ids[0]);
+        }
+      },
+      (e: Error) => setError(e.message),
+    );
   }, []);
 
   // Poll only while something is still being processed.
@@ -69,8 +85,28 @@ export default function Workspace() {
 
   function select(id: string) {
     setSelectedId(id);
-    setOccurrence(null);
+    setTarget(null);
     setError(null);
+  }
+
+  function showQuote(documentId: string, occurrence: Occurrence) {
+    setSelectedId(documentId);
+    setTarget({ documentId, occurrence: { ...occurrence } });
+  }
+
+  function openConversation(id: string | null) {
+    setConversationId(id);
+    const found = conversations.find((c) => c.id === id);
+    if (found) {
+      setTicked(found.document_ids);
+      select(found.document_ids[0]);
+    }
+  }
+
+  // A conversation keeps its documents, so changing the ticks starts a new one.
+  function toggleScope(id: string) {
+    setTicked((current) => (current.includes(id) ? current.filter((x) => x !== id) : [...current, id]));
+    setConversationId(null);
   }
 
   async function upload(files: File[]) {
@@ -91,10 +127,14 @@ export default function Workspace() {
   }
 
   async function remove(document: DocumentInfo) {
-    if (!window.confirm(`Delete "${document.filename}"? This cannot be undone.`)) return;
+    if (!window.confirm(`Delete "${document.filename}"? Chats that used it are deleted too. This cannot be undone.`)) return;
     try {
       await api.remove(document.id);
       if (document.id === selectedId) setSelectedId(null);
+      setTicked((current) => current.filter((x) => x !== document.id));
+      const remaining = await api.conversations();
+      setConversations(remaining);
+      if (!remaining.some((c) => c.id === conversationId)) setConversationId(null);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -102,8 +142,11 @@ export default function Workspace() {
   }
 
   const shown = content && content.id === selectedId ? content : null;
+  const occurrence = target && target.documentId === selectedId ? target.occurrence : null;
   const rects = useMemo(() => occurrence?.rects ?? [], [occurrence]);
   const spans = useMemo(() => occurrence?.spans ?? [], [occurrence]);
+  // With nothing ticked, questions are about the open document.
+  const scope = ticked.length ? ticked : selected?.status === "ready" ? [selected.id] : [];
 
   let viewer;
   if (!selected) viewer = <Message text="Upload or select a contract to view it here." />;
@@ -127,28 +170,50 @@ export default function Workspace() {
           </button>
         </div>
       )}
-      <main className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(24rem,1fr)_auto] overflow-y-auto lg:grid-cols-[18rem_1fr_20rem] lg:grid-rows-1 lg:overflow-hidden">
+      <main className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[auto_32rem_36rem] overflow-y-auto lg:grid-cols-[16rem_minmax(20rem,1fr)_minmax(0,1.15fr)] lg:grid-rows-1 lg:overflow-hidden">
         <aside className="max-h-72 min-h-0 border-b border-line bg-panel lg:max-h-none lg:border-r lg:border-b-0">
           <DocumentLibrary
             documents={documents}
             loading={loading}
             uploading={uploading}
             selectedId={selectedId}
+            scope={ticked}
+            onToggleScope={toggleScope}
             onSelect={select}
             onUpload={upload}
             onDelete={remove}
           />
         </aside>
-        <section className="min-h-0 min-w-0" aria-label="Document">
-          {viewer}
+        <section className="min-h-0 min-w-0 border-b border-line bg-panel lg:border-r lg:border-b-0" aria-label="Chat">
+          <ChatPanel
+            documents={documents}
+            scope={scope}
+            conversationId={conversationId}
+            conversations={conversations}
+            onConversation={openConversation}
+            onCreated={(c) => {
+              setConversations((list) => [c, ...list]);
+              setConversationId(c.id);
+              setTicked(c.document_ids);
+            }}
+            onShow={showQuote}
+          />
         </section>
-        <aside className="min-h-0 overflow-y-auto border-t border-line bg-panel lg:border-t-0 lg:border-l">
-          {selected?.status === "ready" ? (
-            <QuoteFinder key={selected.id} documentId={selected.id} onShow={setOccurrence} />
-          ) : (
-            <p className="p-3 text-sm text-muted">Open a processed document to verify quotes.</p>
+        <div className="flex min-h-0 min-w-0 flex-col">
+          {selected?.status === "ready" && (
+            <details className="max-h-[60%] overflow-y-auto border-b border-line bg-panel">
+              <summary className="cursor-pointer px-3 py-2 text-sm font-medium">Find an exact quote</summary>
+              <QuoteFinder
+                key={selected.id}
+                documentId={selected.id}
+                onShow={(o) => (o ? showQuote(selected.id, o) : setTarget(null))}
+              />
+            </details>
           )}
-        </aside>
+          <section className="min-h-0 flex-1" aria-label="Document">
+            {viewer}
+          </section>
+        </div>
       </main>
     </div>
   );

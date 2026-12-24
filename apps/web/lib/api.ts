@@ -1,4 +1,4 @@
-import type { Block, DocumentInfo, Verification } from "./types";
+import type { Block, Conversation, DocumentInfo, Message, Verification } from "./types";
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -49,4 +49,16 @@ export const api = {
         body: JSON.stringify({ quote }),
       })
     ).json(),
+  conversations: async (): Promise<Conversation[]> => (await request("/api/conversations")).json(),
+  createConversation: async (document_ids: string[], title: string): Promise<Conversation> =>
+    (await request("/api/conversations", json({ document_ids, title }))).json(),
+  messages: async (id: string): Promise<Message[]> => (await request(`/api/conversations/${id}/messages`)).json(),
+  ask: (id: string, content: string) => request(`/api/conversations/${id}/messages/stream`, json({ content })),
+  cancel: async (messageId: string) => {
+    await request(`/api/messages/${messageId}/cancel`, { method: "POST" });
+  },
 };
+
+function json(body: unknown): RequestInit {
+  return { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+}

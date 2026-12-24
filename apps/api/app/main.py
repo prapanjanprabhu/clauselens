@@ -7,13 +7,14 @@ from sqlalchemy.orm import Session
 
 from .config import get_settings
 from .database import get_db
-from .routes import documents
-from .services import processing
+from .routes import chat, documents
+from .services import generation, processing
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     processing.resume_unfinished()
+    generation.mark_interrupted()
     yield
 
 
@@ -26,6 +27,7 @@ def create_app() -> FastAPI:
         allow_headers=["Content-Type", "X-Session-Token"],
     )
     app.include_router(documents.router)
+    app.include_router(chat.router)
 
     @app.get("/health")
     def health(db: Session = Depends(get_db)):

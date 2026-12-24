@@ -48,6 +48,7 @@ def main() -> None:
         rendered = page.locator("canvas").count()
         assert rendered < 12, f"expected lazy rendering, {rendered} pages were drawn"
 
+        page.get_by_text("Find an exact quote").click()
         quote = page.get_by_label("Quote to verify")
         quote.fill("The Supplier's total liability shall not exceed AED 100,000 in any contract year.")
         page.get_by_role("button", name="Verify").click()
@@ -65,6 +66,7 @@ def main() -> None:
 
         upload.set_input_files(work / "side-letter.docx")
         expect(page.get_by_role("cell", name="AED 100,000")).to_be_visible(timeout=30_000)
+        page.get_by_text("Find an exact quote").click()
         quote = page.get_by_label("Quote to verify")
         quote.fill("terminate on thirty (30) days' written notice")
         page.get_by_role("button", name="Verify").click()

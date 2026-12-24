@@ -30,3 +30,35 @@ export type Span = { block: number; start: number; end: number };
 export type Occurrence = { text: string; pages: number[]; spans: Span[]; rects: Rect[] };
 
 export type Verification = { verified: boolean; reason: string | null; occurrences: Occurrence[] };
+
+export type Citation = {
+  type: "citation";
+  document_id: string;
+  filename: string;
+  occurrences: Occurrence[];
+};
+
+export type Segment =
+  | { type: "text"; text: string }
+  | Citation
+  | { type: "rejected"; filename: string | null };
+
+export type Coverage = {
+  document_id: string;
+  filename: string;
+  passages_read: number;
+  passages_total: number;
+  pages_read: number[];
+  complete: boolean;
+};
+
+export type Message = {
+  id: string;
+  role: "user" | "assistant";
+  status: "streaming" | "complete" | "cancelled" | "error";
+  segments: Segment[];
+  coverage: Coverage[];
+  error: string | null;
+};
+
+export type Conversation = { id: string; title: string; document_ids: string[]; created_at: string };

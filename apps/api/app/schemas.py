@@ -57,3 +57,32 @@ class VerificationOut(BaseModel):
     verified: bool
     reason: str | None
     occurrences: list[OccurrenceOut]
+
+
+class ConversationIn(BaseModel):
+    document_ids: list[str] = Field(min_length=1, max_length=5)
+    title: str = Field(default="", max_length=500)
+
+
+class ConversationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    title: str
+    document_ids: list[str]
+    created_at: datetime
+
+
+class QuestionIn(BaseModel):
+    content: str = Field(min_length=1, max_length=2000)
+
+
+class MessageOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    role: str
+    status: str
+    segments: list[dict]
+    coverage: list[dict]
+    error: str | None

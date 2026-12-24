@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..database import get_db
-from ..models import Block, Document, DocumentFile
+from ..models import Block, Conversation, Document, DocumentFile
 from ..schemas import BlockOut, DocumentOut, QuoteIn, VerificationOut
 from ..security import session_owner
 from ..services import processing
@@ -75,6 +75,10 @@ def get_document(document_id: str, owner: str = Depends(session_owner), db: Sess
 @router.delete("/{document_id}", status_code=204)
 def delete_document(document_id: str, owner: str = Depends(session_owner), db: Session = Depends(get_db)):
     db.delete(owned_document(document_id, owner, db))  # bytes and blocks cascade
+    # Answers quote the document, so conversations that used it go too.
+    for conversation in db.scalars(select(Conversation).where(Conversation.owner == owner)):
+        if document_id in conversation.document_ids:
+            db.delete(conversation)
     db.commit()
 
 
