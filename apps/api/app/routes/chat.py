@@ -1,13 +1,12 @@
 import asyncio
 import json
-import time
-from collections import defaultdict, deque
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .. import limits
 from ..database import get_db, new_session
 from ..models import Conversation, Message
 from ..schemas import ConversationIn, ConversationOut, MessageOut, QuestionIn
@@ -16,19 +15,6 @@ from ..services import generation
 from .documents import owned_document
 
 router = APIRouter(prefix="/api", tags=["chat"])
-
-QUESTIONS_PER_MINUTE = 10
-_recent: dict[str, deque] = defaultdict(deque)
-
-
-def _rate_limit(owner: str) -> None:
-    now, times = time.monotonic(), _recent[owner]
-    while times and now - times[0] > 60:
-        times.popleft()
-    if len(times) >= QUESTIONS_PER_MINUTE:
-        raise HTTPException(429, "Too many questions in a minute. Please wait a moment.")
-    times.append(now)
-
 
 def owned_conversation(conversation_id: str, owner: str, db: Session) -> Conversation:
     conversation = db.get(Conversation, conversation_id)
@@ -90,13 +76,16 @@ def _prepare(conversation_id: str, owner: str, question: str):
 
 
 @router.post("/conversations/{conversation_id}/messages/stream")
-async def ask(conversation_id: str, body: QuestionIn, owner: str = Depends(session_owner)):
+async def ask(
+    conversation_id: str, body: QuestionIn, request: Request, owner: str = Depends(session_owner)
+):
     question = body.content.strip()
     if not question:
         raise HTTPException(422, "Type a question first.")
     if generation.is_busy(owner):
         raise HTTPException(409, "An answer is already being written. Stop it or wait for it to finish.")
-    _rate_limit(owner)
+    limits.check("question_session", owner)
+    limits.check("question_address", limits.client_address(request))
     message_id, document_ids, history = await asyncio.to_thread(_prepare, conversation_id, owner, question)
     job = generation.start(message_id, owner, document_ids, history, question, body.research)
 

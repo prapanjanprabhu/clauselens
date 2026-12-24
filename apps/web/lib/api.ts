@@ -29,6 +29,20 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
   return response;
 }
 
+/** Uploaded files never change, so reopening one should not download it again. */
+const files = new Map<string, Promise<ArrayBuffer>>();
+
+function cachedFile(id: string): Promise<ArrayBuffer> {
+  let found = files.get(id);
+  if (!found) {
+    found = request(`/api/documents/${id}/file`).then((response) => response.arrayBuffer());
+    found.catch(() => files.delete(id));
+    files.set(id, found);
+    if (files.size > 4) files.delete(files.keys().next().value!);
+  }
+  return found;
+}
+
 export const api = {
   list: async (): Promise<DocumentInfo[]> => (await request("/api/documents")).json(),
   upload: async (file: File): Promise<DocumentInfo> => {
@@ -39,7 +53,7 @@ export const api = {
   remove: async (id: string) => {
     await request(`/api/documents/${id}`, { method: "DELETE" });
   },
-  file: async (id: string): Promise<ArrayBuffer> => (await request(`/api/documents/${id}/file`)).arrayBuffer(),
+  file: (id: string): Promise<ArrayBuffer> => cachedFile(id),
   blocks: async (id: string): Promise<Block[]> => (await request(`/api/documents/${id}/blocks`)).json(),
   verifyQuote: async (id: string, quote: string): Promise<Verification> =>
     (

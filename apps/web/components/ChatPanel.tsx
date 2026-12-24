@@ -17,6 +17,12 @@ type Props = {
   onShow: (documentId: string, occurrence: Occurrence) => void;
 };
 
+const SUGGESTIONS = [
+  "What is the liability cap?",
+  "How much notice is needed to terminate?",
+  "What are the payment terms?",
+];
+
 export default function ChatPanel(props: Props) {
   const { conversationId, scope } = props;
   const [loaded, setLoaded] = useState<{ id: string; messages: Message[] } | null>(null);
@@ -155,10 +161,24 @@ export default function ChatPanel(props: Props) {
 
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3 text-sm" aria-live="polite">
         {shown.length === 0 && (
-          <p className="text-muted">
-            Ask a question about your contracts. Tick several documents in the library to compare them. Questions and
-            excerpts are sent to the AI provider configured on the server.
-          </p>
+          <div className="space-y-3">
+            <p className="text-muted">
+              Ask a question about your contracts. Tick several documents in the library to compare them. Questions and
+              excerpts are sent to the AI provider configured on the server.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {SUGGESTIONS.map((suggestion) => (
+                <button
+                  key={suggestion}
+                  type="button"
+                  onClick={() => setQuestion(suggestion)}
+                  className="rounded-full border border-line px-3 py-1 text-xs hover:border-accent hover:bg-accent/10"
+                >
+                  {suggestion}
+                </button>
+              ))}
+            </div>
+          </div>
         )}
         {shown.map((m, i) =>
           m.role === "user" ? (

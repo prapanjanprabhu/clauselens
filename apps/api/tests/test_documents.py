@@ -25,6 +25,7 @@ def verify(client, document_id, quote, who="a"):
 
 def test_health(client):
     assert client.get("/health").json() == {"status": "ok"}
+    assert client.get("/health/db").json() == {"status": "ok"}
 
 
 def test_quote_across_two_pages_ignores_header_and_page_number(client):

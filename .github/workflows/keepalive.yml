@@ -1,0 +1,14 @@
+name: Keep the demo awake
+
+# The free API host sleeps after 15 idle minutes and takes about a minute to wake.
+# GitHub may delay scheduled runs, so this reduces cold starts but cannot rule them out.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl -sS -m 120 https://clauselens-api-x4wb.onrender.com/health

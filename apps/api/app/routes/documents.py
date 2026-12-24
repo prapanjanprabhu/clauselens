@@ -1,9 +1,10 @@
 from urllib.parse import quote as url_quote
 
-from fastapi import APIRouter, Depends, HTTPException, Response, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, UploadFile
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from .. import limits
 from ..config import get_settings
 from ..database import get_db
 from ..models import Block, Conversation, Document, DocumentFile
@@ -38,7 +39,14 @@ def ready_blocks(document: Document, db: Session) -> list[Block]:
 
 
 @router.post("", response_model=DocumentOut, status_code=202)
-def upload(file: UploadFile, owner: str = Depends(session_owner), db: Session = Depends(get_db)):
+def upload(
+    request: Request,
+    file: UploadFile,
+    owner: str = Depends(session_owner),
+    db: Session = Depends(get_db),
+):
+    limits.check("upload_session", owner)
+    limits.check("upload_address", limits.client_address(request))
     settings = get_settings()
     limit = settings.max_upload_mb * 1024 * 1024
     data = file.file.read(limit + 1)
@@ -52,6 +60,14 @@ def upload(file: UploadFile, owner: str = Depends(session_owner), db: Session = 
     count = db.scalar(select(func.count()).select_from(Document).where(Document.owner == owner))
     if count >= settings.max_documents_per_session:
         raise HTTPException(409, "Document limit reached. Delete a document first.")
+    stored = select(func.coalesce(func.sum(Document.size_bytes), 0))
+    if db.scalar(stored.where(Document.owner == owner)) + len(data) > limits.MAX_SESSION_BYTES:
+        raise HTTPException(409, "Your storage limit is reached. Delete a document first.")
+    if db.scalar(stored) + len(data) > limits.MAX_TOTAL_BYTES:
+        raise HTTPException(507, "The demo's storage is full. Please try again later.")
+    pending = select(func.count()).select_from(Document).where(Document.status.in_(["queued", "extracting"]))
+    if db.scalar(pending) >= limits.MAX_PENDING_EXTRACTIONS:
+        raise HTTPException(503, "The server is busy processing other files. Try again in a minute.")
     document = Document(owner=owner, filename=filename, kind=kind, size_bytes=len(data))
     db.add(document)
     db.flush()

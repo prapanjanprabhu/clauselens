@@ -18,6 +18,7 @@ type Content = { id: string; pdf?: ArrayBuffer; blocks?: Block[] };
 export default function Workspace() {
   const [documents, setDocuments] = useState<DocumentInfo[]>([]);
   const [loading, setLoading] = useState(true);
+  const [slow, setSlow] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -59,6 +60,13 @@ export default function Workspace() {
       (e: Error) => setError(e.message),
     );
   }, []);
+
+  // The free server sleeps when idle; say so instead of looking frozen.
+  useEffect(() => {
+    if (!loading) return;
+    const timer = setTimeout(() => setSlow(true), 3000);
+    return () => clearTimeout(timer);
+  }, [loading]);
 
   // Poll only while something is still being processed.
   useEffect(() => {
@@ -151,7 +159,7 @@ export default function Workspace() {
   const scope = ticked.length ? ticked : selected?.status === "ready" ? [selected.id] : [];
 
   let viewer;
-  if (!selected) viewer = <Message text="Upload or select a contract to view it here." />;
+  if (!selected) viewer = <Welcome />;
   else if (selected.status === "failed") viewer = <Message text={selected.error ?? "Processing failed."} />;
   else if (selected.status !== "ready") viewer = <Message text="Reading the document…" />;
   else if (shown?.pdf) viewer = <PdfViewer key={shown.id} data={shown.pdf} highlights={rects} />;
@@ -160,9 +168,14 @@ export default function Workspace() {
 
   return (
     <div className="flex h-dvh flex-col">
-      <header className="flex items-baseline gap-3 border-b border-line bg-panel px-4 py-2">
-        <h1 className="text-lg font-semibold">ClauseLens</h1>
-        <p className="text-xs text-muted">Contract assistance, not legal advice.</p>
+      <header className="flex items-center gap-3 border-b border-line bg-panel px-4 py-2 shadow-sm">
+        <span aria-hidden className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-sm font-bold text-white">
+          CL
+        </span>
+        <div>
+          <h1 className="text-base leading-tight font-semibold">ClauseLens</h1>
+          <p className="text-xs text-muted">Every quote checked against your contract. Not legal advice.</p>
+        </div>
         <nav className="ml-auto flex gap-1 text-sm" aria-label="Mode">
           {(["chat", "compare"] as const).map((m) => (
             <button
@@ -177,6 +190,11 @@ export default function Workspace() {
           ))}
         </nav>
       </header>
+      {loading && slow && (
+        <p role="status" className="border-b border-line bg-warn/10 px-4 py-2 text-sm">
+          Waking up the server. The free demo sleeps when idle, so this can take up to a minute.
+        </p>
+      )}
       {error && (
         <div role="alert" className="flex items-start gap-2 border-b border-line bg-danger/10 px-4 py-2 text-sm">
           <span className="flex-1">{error}</span>
@@ -240,6 +258,26 @@ export default function Workspace() {
           </section>
         </div>
       </main>
+    </div>
+  );
+}
+
+function Welcome() {
+  const steps = [
+    ["1. Upload", "Add PDF or Word contracts from the panel on the left."],
+    ["2. Ask", "Tick the contracts and ask a question. Click a quote to see it highlighted."],
+    ["3. Compare", "Use Compare to see what changed between two versions."],
+  ];
+  return (
+    <div className="flex h-full items-center justify-center bg-subtle p-6">
+      <ol className="w-full max-w-sm space-y-3">
+        {steps.map(([title, text]) => (
+          <li key={title} className="rounded-lg border border-line bg-panel p-3 text-sm">
+            <span className="font-semibold">{title}</span>
+            <span className="mt-1 block text-muted">{text}</span>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }

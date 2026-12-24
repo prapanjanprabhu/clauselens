@@ -1,6 +1,7 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
+from .. import limits
 from ..database import get_db
 from ..models import Block
 from ..schemas import ClauseSide, CompareIn, CompareOut
@@ -27,7 +28,13 @@ def _side(clause, parts: list[dict], blocks: dict[int, Block]) -> ClauseSide | N
 
 
 @router.post("/compare", response_model=CompareOut)
-def compare_documents(body: CompareIn, owner: str = Depends(session_owner), db: Session = Depends(get_db)):
+def compare_documents(
+    body: CompareIn,
+    request: Request,
+    owner: str = Depends(session_owner),
+    db: Session = Depends(get_db),
+):
+    limits.check("compare_address", limits.client_address(request))
     if body.old_id == body.new_id:
         raise HTTPException(422, "Choose two different documents.")
     documents = [owned_document(i, owner, db) for i in (body.old_id, body.new_id)]

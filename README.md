@@ -107,6 +107,13 @@ It is rule-based and repeatable; no model is involved.
 
 ![Comparison of two synthetic contracts](docs/screenshots/comparison.png)
 
+## Limits and security
+
+- Uploads: 20 MB and 500 pages per file, 25 documents and 60 MB per browser, 300 MB in total.
+- Rates: 10 uploads and 10 questions a minute per browser, with wider limits per network address.
+- Files are checked by type, signature and ZIP expansion before parsing; text is always escaped.
+- Every read is scoped to the browser's secret token; the API key stays on the server.
+
 ## Known limits
 
 - Verification proves a quote is in the document, not that the sentence beside it follows from it.
@@ -121,4 +128,5 @@ It is rule-based and repeatable; no model is involved.
 - Running headers, footers and page numbers are detected by position and repetition, and
   are left out of the search text.
 - DOCX headers, footers, footnotes, comments and text boxes are not extracted.
-- Extraction runs inside the API process, so run a single instance.
+- Extraction and rate counters live inside the API process, so run a single instance.
+- The free demo host sleeps when idle and has little CPU: a 150-page PDF takes a while.

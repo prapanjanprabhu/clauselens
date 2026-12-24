@@ -48,3 +48,17 @@ body {
 button:not(:disabled) {
   cursor: pointer;
 }
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+button {
+  transition: background-color 120ms, border-color 120ms, opacity 120ms;
+}

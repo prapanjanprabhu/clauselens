@@ -51,7 +51,7 @@ export default function DocumentLibrary(props: Props) {
           } disabled:opacity-60`}
         >
           {props.uploading ? "Uploading…" : "Upload PDF or DOCX"}
-          <span className="mt-1 block text-xs font-normal text-muted">Click or drop files, up to 20 MB</span>
+          <span className="mt-1 block text-xs font-normal text-muted">Click or drop files. 20 MB each, 25 documents.</span>
         </button>
         <input
           ref={input}

@@ -10,6 +10,7 @@ from collections import Counter
 from collections.abc import Callable
 
 import pdfplumber
+from pdfminer.layout import LTChar
 from pdfminer.pdfdocument import PDFEncryptionError, PDFPasswordIncorrect
 from pdfminer.pdftypes import resolve1
 
@@ -56,6 +57,41 @@ def _visible_area(page) -> tuple[float, float, float, float]:
     left, top, right, bottom = margins
     x0, page_top, x1, page_bottom = page.bbox
     return x0 + left, page_top + top, x1 - x0 - left - right, page_bottom - page_top - top - bottom
+
+
+def _keep_only_needed_attributes(page) -> None:
+    """Make pdfplumber record just the character fields used here.
+
+    By default it resolves some twenty attributes per character, which was most
+    of the extraction time and matters on a small server. Mirrors the coordinate
+    handling of pdfplumber's Page.process_object.
+    """
+    original = page.process_object
+    media_x0, media_top = page.mediabox[:2]
+
+    def process(obj):
+        if not isinstance(obj, LTChar):
+            return original(obj)
+        top = page.height - obj.y1 + media_top
+        return {
+            "object_type": "char",
+            "page_number": page.page_number,
+            "text": obj.get_text(),
+            "x0": obj.x0 + media_x0,
+            "x1": obj.x1 + media_x0,
+            "y0": obj.y0,
+            "y1": obj.y1,
+            "top": top,
+            "bottom": page.height - obj.y0 + media_top,
+            "doctop": page.initial_doctop + top,
+            "upright": obj.upright,
+            "size": obj.size,
+            "width": obj.width,
+            "height": obj.height,
+            "matrix": obj.matrix,
+        }
+
+    page.process_object = process
 
 
 def _page_lines(page, page_number: int) -> list[ExtractedBlock]:
@@ -141,6 +177,7 @@ def extract_pdf(
         pages: list[PageInfo] = []
         for number, page in enumerate(pdf.pages, start=1):
             try:
+                _keep_only_needed_attributes(page)
                 lines = _page_lines(page, number)
                 has_images = bool(page.images)
             except Exception:
