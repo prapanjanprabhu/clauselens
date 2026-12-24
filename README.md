@@ -3,6 +3,8 @@
 Contract analysis where every quote is checked against the source document by
 deterministic code. Contract assistance, not legal advice.
 
+**Live demo:** https://clauselens-kappa.vercel.app (the API sleeps when idle, so the first load can take about a minute).
+
 > Work in progress. See [BUILD_CHECKLIST.md](BUILD_CHECKLIST.md) for what works today.
 
 ## Working now
